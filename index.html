@@ -1109,7 +1109,8 @@ html.light-theme .download-fallback-link {color:#3157bd}
             <span id="version"></span>
           </div>
           <p class="note" id="note">Para Windows 10 y 11 (64 bits). Se actualiza solo.</p>
-          <a class="download-fallback-link" id="fallback-link" href="https://github.com/relay-app/releases" target="_blank" rel="noopener noreferrer">
+          <a class="download-fallback-link" id="android-download" hidden>Descargar para Android (64 bits) ↗</a>
+          <a class="download-fallback-link" id="fallback-link" href="https://github.com/AyrtonDeoliveira/relay/releases/latest" target="_blank" rel="noopener noreferrer">
             ¿Servidor fuera de línea? Descargar vía GitHub Releases ↗
           </a>
         </div>
@@ -1979,15 +1980,21 @@ requestAnimationFrame(animate);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const res = await fetch(`${SERVER}/updates/latest.yml?t=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
-      if (!res.ok) throw new Error(res.status);
-      const latest = parseLatest(await res.text());
+      let res = await fetch(`${SERVER}/updates/latest-public.json?t=${Date.now()}`, { signal: controller.signal, cache: 'no-store' });
+      let latest;
+      if(res.ok)latest=await res.json();
+      else {res=await fetch(`${SERVER}/updates/latest.yml?t=${Date.now()}`,{signal:controller.signal,cache:'no-store'});if(!res.ok)throw new Error(res.status);latest=parseLatest(await res.text());}
       if (!latest.version || !latest.path) throw new Error('latest.yml incompleto');
 
       const btn = $('download');
       btn.href = /^https:\/\/github\.com\//.test(latest.url ?? '') ? latest.url : `${SERVER}/updates/${encodeURIComponent(latest.path)}`;
       btn.removeAttribute('aria-disabled');
       $('download-label').textContent = 'Descargar para Windows';
+      if(/^https:\/\/github\.com\//.test(latest.androidUrl??'')){
+        const android=$('android-download');android.href=latest.androidUrl;android.hidden=false;
+        $('note').classList.remove('warn');$('note').textContent='Windows 10 y 11 o Android 8 y posteriores. Versiones de 64 bits.';
+        if(/Android/i.test(navigator.userAgent)){btn.href=latest.androidUrl;$('download-label').textContent='Descargar para Android';android.href=latest.url;android.textContent='Descargar para Windows (64 bits) ↗';}
+      }
       $('status').className = 'status on';
       $('status-text').textContent = 'Servidor encendido';
       $('version').textContent = `Versión ${latest.version}${latest.size ? ` · ${formatSize(latest.size)}` : ''}`;
